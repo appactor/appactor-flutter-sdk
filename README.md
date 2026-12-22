@@ -26,6 +26,10 @@ dependencies:
   appactor_flutter: ^0.0.1
 ```
 
+### Android
+
+The plugin uses `com.appactor.sdk:appactor-plugin:0.0.1` from Maven Central. No separate core dependency is required.
+
 ### iOS with Swift Package Manager
 
 iOS builds require iOS 16+, Flutter 3.41+ and Swift Package Manager (SPM).
