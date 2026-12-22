@@ -26,16 +26,14 @@ dependencies:
   appactor_flutter: ^0.0.1
 ```
 
-### iOS (`Swift Package Manager` / `Podfile`)
+### iOS with Swift Package Manager
 
-`appactor_flutter` supports **Swift Package Manager (SPM)** out of the box (Flutter 3.24+): `AppActor` and `AppActorPlugin` (`0.0.1`) are resolved directly from GitHub with no `Podfile` configuration required.
+iOS builds require iOS 16+, Flutter 3.41+ and Swift Package Manager (SPM).
+Flutter 3.44+ enables SPM by default. If needed, run `flutter config --enable-swift-package-manager`
+and follow the [Flutter migration guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
 
-For apps still using **CocoaPods** instead of Swift Package Manager, resolve `AppActor` and `AppActorPlugin` directly from GitHub in `ios/Podfile` (CocoaPods Trunk became read-only on December 2, 2026):
-
-```ruby
-pod 'AppActor', :git => 'https://github.com/appactor/appactor-ios-sdk.git', :tag => '0.0.1'
-pod 'AppActorPlugin', :git => 'https://github.com/appactor/appactor-ios-sdk.git', :tag => '0.0.1'
-```
+The plugin's [Package.swift](ios/appactor_flutter/Package.swift) resolves `AppActorPlugin` 0.0.1
+and its `AppActor` dependency directly from GitHub. Remove any manual AppActor entries from your Podfile before migrating.
 
 ## Quick Start
 
