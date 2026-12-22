@@ -19,7 +19,7 @@ AppActor handles in-app purchases, subscriptions, and entitlements so you can fo
 
 ## Installation
 
-> **0.0.1** is a GitHub source release. The package installation steps below require separate releases on pub.dev and Maven Central.
+> The [native Android bridge](https://central.sonatype.com/artifact/com.appactor.sdk/appactor-plugin/0.0.1) is on Maven Central. The dependency declaration below requires a separate release on pub.dev.
 
 ```yaml
 dependencies:
