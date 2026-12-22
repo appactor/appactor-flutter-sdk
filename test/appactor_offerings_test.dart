@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:appactor_flutter/appactor_flutter.dart';
+import 'package:appactor/appactor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

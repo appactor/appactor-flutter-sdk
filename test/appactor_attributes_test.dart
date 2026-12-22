@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:appactor_flutter/appactor_flutter.dart';
-import 'package:appactor_flutter/src/appactor_platform.dart';
+import 'package:appactor/appactor.dart';
+import 'package:appactor/src/appactor_platform.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';

@@ -1,6 +1,6 @@
 # appactor_flutter_example
 
-Demonstrates how to use the appactor_flutter plugin.
+Demonstrates how to use the appactor plugin.
 
 ## Getting Started
 

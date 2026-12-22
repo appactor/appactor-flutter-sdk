@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:appactor_flutter/appactor_flutter.dart';
+import 'package:appactor/appactor.dart';
 
 import '../../widgets/section_card.dart';
 import '../../widgets/info_row.dart';

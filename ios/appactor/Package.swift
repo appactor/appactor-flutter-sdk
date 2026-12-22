@@ -4,12 +4,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "appactor_flutter",
+    name: "appactor",
     platforms: [
         .iOS("16.0")
     ],
     products: [
-        .library(name: "appactor-flutter", targets: ["appactor_flutter"])
+        .library(name: "appactor", targets: ["AppActorFlutter", "AppActorFlutterHeaders"])
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
@@ -17,7 +17,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "appactor_flutter",
+            name: "AppActorFlutter",
             dependencies: [
                 .product(name: "FlutterFramework", package: "FlutterFramework"),
                 .product(name: "AppActorPlugin", package: "appactor-ios-sdk")
@@ -25,6 +25,10 @@ let package = Package(
             resources: [
                 .process("PrivacyInfo.xcprivacy")
             ]
+        ),
+        .target(
+            name: "AppActorFlutterHeaders",
+            dependencies: ["AppActorFlutter"]
         )
     ]
 )

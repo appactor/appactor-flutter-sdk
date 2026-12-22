@@ -2,7 +2,7 @@ import Flutter
 import UIKit
 import XCTest
 
-@testable import appactor_flutter
+@testable import AppActorFlutter
 
 class RunnerTests: XCTestCase {
 

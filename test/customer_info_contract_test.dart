@@ -1,4 +1,4 @@
-import 'package:appactor_flutter/appactor_flutter.dart';
+import 'package:appactor/appactor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

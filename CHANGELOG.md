@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
-
-Require Swift Package Manager for iOS builds with Flutter 3.41 or later.
-
 ## 0.0.1
 
-Initial release. Flutter plugin for AppActor in-app purchases and subscriptions on iOS and Android.
+Initial release of `appactor` for Flutter. Manage in-app purchases, subscriptions,
+and entitlements on iOS and Android.
+
+- iOS 16+ uses Swift Package Manager with AppActorPlugin 0.0.1.
+- Android API 26+ uses `com.appactor.sdk:appactor-plugin:0.0.1` from Maven Central.
+- To migrate from `appactor_flutter`, follow the installation steps in the README.

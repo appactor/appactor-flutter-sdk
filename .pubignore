@@ -1,4 +1,12 @@
 AGENTS.md
 CLAUDE.md
-appactor_flutter.iml
+*.iml
+.github/
+.dart_tool/
+.flutter-plugins-dependencies
+/pubspec.lock
+coverage/
+.swiftpm/
+.build/
+.DS_Store
 build/

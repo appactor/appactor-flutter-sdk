@@ -12,19 +12,24 @@
 <a href="https://github.com/appactor/appactor-flutter-sdk/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 <img src="https://img.shields.io/badge/iOS-16%2B-blue.svg">
 <img src="https://img.shields.io/badge/Android-26%2B-green.svg">
-<a href="https://pub.dev/packages/appactor_flutter"><img src="https://img.shields.io/badge/pub.dev-compatible-blue.svg"></a>
+<a href="https://pub.dev/packages/appactor"><img src="https://img.shields.io/pub/v/appactor.svg"></a>
 </p>
 
 AppActor handles in-app purchases, subscriptions, and entitlements so you can focus on building your app. One SDK for both iOS and Android.
 
 ## Installation
 
-> The [native Android bridge](https://central.sonatype.com/artifact/com.appactor.sdk/appactor-plugin/0.0.1) is on Maven Central. The dependency declaration below requires a separate release on pub.dev.
+Run `flutter pub add appactor` or add the dependency to `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  appactor_flutter: ^0.0.1
+  appactor: ^0.0.1
 ```
+
+If you use `appactor_flutter`, remove it before adding `appactor`.
+Replace `import 'package:appactor_flutter/appactor_flutter.dart';` with
+`import 'package:appactor/appactor.dart';` and run `flutter pub get`.
+Check the platform requirements below before upgrading.
 
 ### Android
 
@@ -36,13 +41,13 @@ iOS builds require iOS 16+, Flutter 3.41+ and Swift Package Manager (SPM).
 Flutter 3.44+ enables SPM by default. If needed, run `flutter config --enable-swift-package-manager`
 and follow the [Flutter migration guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
 
-The plugin's [Package.swift](ios/appactor_flutter/Package.swift) resolves `AppActorPlugin` 0.0.1
+The plugin's [Package.swift](ios/appactor/Package.swift) resolves `AppActorPlugin` 0.0.1
 and its `AppActor` dependency directly from GitHub.
 
 ## Quick Start
 
 ```dart
-import 'package:appactor_flutter/appactor_flutter.dart';
+import 'package:appactor/appactor.dart';
 
 // Configure once. Non-blocking on network I/O: initializes local state,
 // disk caches, and store observers immediately while bootstrap sync runs

@@ -1,1 +1,1 @@
-rootProject.name = "appactor_flutter"
+rootProject.name = "appactor"

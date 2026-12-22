@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:appactor_flutter/appactor_flutter.dart';
+import 'package:appactor/appactor.dart';
 
 class PackageCard extends StatelessWidget {
   const PackageCard({super.key, required this.package, required this.onPurchase});
