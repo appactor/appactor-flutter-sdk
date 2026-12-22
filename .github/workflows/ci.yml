@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: dart pub publish --dry-run
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Bootstrap Android example Gradle wrapper
+        working-directory: example
+        run: flutter build apk --config-only
+      - name: Run native Android plugin unit tests
+        working-directory: example/android
+        run: ./gradlew :appactor_flutter:testDebugUnitTest --no-daemon --refresh-dependencies --no-build-cache --rerun-tasks
+      - name: Require native test results from the clean build
+        run: |
+          find example/build -name 'TEST-*.AppActorFlutterPluginTest.xml' -print -quit | grep -q .
