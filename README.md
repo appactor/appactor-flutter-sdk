@@ -33,7 +33,7 @@ Flutter 3.44+ enables SPM by default. If needed, run `flutter config --enable-sw
 and follow the [Flutter migration guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
 
 The plugin's [Package.swift](ios/appactor_flutter/Package.swift) resolves `AppActorPlugin` 0.0.1
-and its `AppActor` dependency directly from GitHub. Remove any manual AppActor entries from your Podfile before migrating.
+and its `AppActor` dependency directly from GitHub.
 
 ## Quick Start
 
