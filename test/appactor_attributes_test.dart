@@ -110,6 +110,21 @@ void main() {
     await sdk.setEmail(null);
     await sdk.setDisplayName(null);
     await sdk.setPhoneNumber(null);
+    await sdk.setIntegrationConsent(
+      AppActorIntegrationConsentPurpose.attribution,
+      AppActorIntegrationConsentDecision.granted,
+    );
+    await sdk.setIntegrationIdentifier(
+      AppActorIntegrationIdentifier.appsFlyerId,
+      'af123',
+    );
+    await sdk.setIntegrationIdentifiers({
+      AppActorIntegrationIdentifier.appsFlyerId: 'af123',
+    });
+    await sdk.clearIntegrationIdentifier(
+      AppActorIntegrationIdentifier.appsFlyerId,
+    );
+    await sdk.collectDeviceIdentifiers();
     expect(calls, contract['calls']);
 
     for (final rawEntry in contract['errors'] as List) {
@@ -137,8 +152,6 @@ void main() {
         'set_ad_consent',
         'collect_attribution_from_url',
         'collect_iab_tcf_consent',
-        'collect_device_identifiers',
-        'set_integration_identifier',
         'update_attribution',
       ];
       final libSources = Directory('lib')
@@ -364,5 +377,127 @@ void main() {
       AppActor.instance.setAttribute('mixed_array', ['a', 1]),
       throwsA(isA<ArgumentError>()),
     );
+  });
+
+  test('integration enums round-trip wire values and reject unknown keys', () {
+    const expectedIdentifiers = {
+      AppActorIntegrationIdentifier.appsFlyerId: 'appsflyer_id',
+      AppActorIntegrationIdentifier.adjustAdid: 'adjust_adid',
+      AppActorIntegrationIdentifier.appMetricaDeviceId: 'appmetrica_device_id',
+      AppActorIntegrationIdentifier.singularDeviceId: 'singular_device_id',
+      AppActorIntegrationIdentifier.ga4AppInstanceId: 'ga4_app_instance_id',
+      AppActorIntegrationIdentifier.amplitudeDeviceId: 'amplitude_device_id',
+      AppActorIntegrationIdentifier.appMetricaProfileId:
+          'appmetrica_profile_id',
+      AppActorIntegrationIdentifier.branchDeveloperIdentity:
+          'branch_developer_identity',
+      AppActorIntegrationIdentifier.metaFbc: 'meta_fbc',
+      AppActorIntegrationIdentifier.metaFbp: 'meta_fbp',
+      AppActorIntegrationIdentifier.ga4ClientId: 'ga4_client_id',
+      AppActorIntegrationIdentifier.oneSignalExternalId:
+          'onesignal_external_id',
+      AppActorIntegrationIdentifier.brazeExternalId: 'braze_external_id',
+      AppActorIntegrationIdentifier.postHogDistinctId: 'posthog_distinct_id',
+      AppActorIntegrationIdentifier.mixpanelDistinctId: 'mixpanel_distinct_id',
+      AppActorIntegrationIdentifier.amplitudeUserId: 'amplitude_user_id',
+    };
+    expect(AppActorIntegrationIdentifier.values.length, 16);
+    for (final entry in expectedIdentifiers.entries) {
+      expect(entry.key.wireValue, entry.value);
+      expect(
+          AppActorIntegrationIdentifier.fromString(entry.value), entry.key);
+      expect(
+          AppActorIntegrationIdentifier.fromString(entry.key.name), entry.key);
+    }
+    for (final rejected in [
+      null,
+      'unknown',
+      'idfa',
+      'idfv',
+      'gps_adid',
+      'meta_external_id',
+    ]) {
+      expect(AppActorIntegrationIdentifier.fromString(rejected), isNull,
+          reason: '$rejected');
+    }
+
+    expect(AppActorIntegrationConsentPurpose.attribution.wireValue,
+        'attribution');
+    expect(AppActorIntegrationConsentPurpose.advertising.wireValue,
+        'advertising');
+    expect(AppActorIntegrationConsentPurpose.analyticsIdentity.wireValue,
+        'analytics_identity');
+    for (final e in AppActorIntegrationConsentPurpose.values) {
+      expect(AppActorIntegrationConsentPurpose.fromString(e.wireValue), e);
+      expect(AppActorIntegrationConsentPurpose.fromString(e.name), e);
+    }
+    expect(AppActorIntegrationConsentPurpose.fromString(null), isNull);
+    expect(AppActorIntegrationConsentPurpose.fromString('unknown'), isNull);
+
+    for (final e in AppActorIntegrationConsentDecision.values) {
+      expect(e.wireValue, e.name);
+      expect(AppActorIntegrationConsentDecision.fromString(e.wireValue), e);
+    }
+    expect(AppActorIntegrationConsentDecision.fromString(null), isNull);
+    expect(AppActorIntegrationConsentDecision.fromString('unknown'), isNull);
+
+    for (final e in AppActorIntegrationEnvironment.values) {
+      expect(e.wireValue, e.name);
+      expect(AppActorIntegrationEnvironment.fromString(e.wireValue), e);
+    }
+    expect(AppActorIntegrationEnvironment.fromString(null), isNull);
+    expect(AppActorIntegrationEnvironment.fromString('unknown'), isNull);
+  });
+
+  test('AppActorOptions serializes and compares integrationEnvironment', () {
+    const empty = AppActorOptions();
+    const sandbox = AppActorOptions(
+      logLevel: AppActorLogLevel.debug,
+      integrationEnvironment: AppActorIntegrationEnvironment.sandbox,
+    );
+    const sameSandbox = AppActorOptions(
+      logLevel: AppActorLogLevel.debug,
+      integrationEnvironment: AppActorIntegrationEnvironment.sandbox,
+    );
+    const prod = AppActorOptions(
+      logLevel: AppActorLogLevel.debug,
+      integrationEnvironment: AppActorIntegrationEnvironment.production,
+    );
+
+    expect(empty.toJson().containsKey('integration_environment'), isFalse);
+    expect(sandbox.toJson(), {
+      'log_level': 'debug',
+      'integration_environment': 'sandbox',
+    });
+    expect(prod.toJson()['integration_environment'], 'production');
+    expect(sandbox, sameSandbox);
+    expect(sandbox.hashCode, sameSandbox.hashCode);
+    expect(sandbox == prod, isFalse);
+    expect(sandbox.toString(), contains('integrationEnvironment'));
+  });
+
+  test('integration helpers forward empty map and idfa values unchanged',
+      () async {
+    await AppActor.instance.setIntegrationIdentifiers({});
+    await AppActor.instance.collectDeviceIdentifiers();
+    await AppActor.instance.collectDeviceIdentifiers(
+      idfa: '123e4567-e89b-12d3-a456-426614174000',
+    );
+    await AppActor.instance.collectDeviceIdentifiers(idfa: '');
+
+    expect(wireMethods(), [
+      'set_integration_identifiers',
+      'collect_device_identifiers',
+      'collect_device_identifiers',
+      'collect_device_identifiers',
+    ]);
+    expect(executePayloadFor('set_integration_identifiers'), {
+      'identifiers': <String, dynamic>{},
+    });
+    expect(executePayloadsFor('collect_device_identifiers'), [
+      <String, dynamic>{},
+      {'idfa': '123e4567-e89b-12d3-a456-426614174000'},
+      {'idfa': ''},
+    ]);
   });
 }

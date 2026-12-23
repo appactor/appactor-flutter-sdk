@@ -23,7 +23,7 @@ Run `flutter pub add appactor` or add the dependency to `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  appactor: ^0.0.1
+  appactor: ^0.0.2
 ```
 
 If you use `appactor_flutter`, remove it before adding `appactor`.
@@ -33,7 +33,7 @@ Check the platform requirements below before upgrading.
 
 ### Android
 
-The plugin uses `com.appactor.sdk:appactor-plugin:0.0.1` from Maven Central. No separate core dependency is required.
+The plugin uses `com.appactor.sdk:appactor-plugin:0.0.2` from Maven Central. No separate core dependency is required.
 
 ### iOS with Swift Package Manager
 
@@ -41,7 +41,7 @@ iOS builds require iOS 16+, Flutter 3.41+ and Swift Package Manager (SPM).
 Flutter 3.44+ enables SPM by default. If needed, run `flutter config --enable-swift-package-manager`
 and follow the [Flutter migration guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
 
-The plugin's [Package.swift](ios/appactor/Package.swift) resolves `AppActorPlugin` 0.0.1
+The plugin's [Package.swift](ios/appactor/Package.swift) resolves `AppActorPlugin` 0.0.2
 and its `AppActor` dependency directly from GitHub.
 
 ## Quick Start

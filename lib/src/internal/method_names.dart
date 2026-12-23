@@ -46,4 +46,9 @@ abstract class MethodNames {
   static const setEmail = 'set_email';
   static const setDisplayName = 'set_display_name';
   static const setPhoneNumber = 'set_phone_number';
+  static const setIntegrationConsent = 'set_integration_consent';
+  static const setIntegrationIdentifier = 'set_integration_identifier';
+  static const setIntegrationIdentifiers = 'set_integration_identifiers';
+  static const clearIntegrationIdentifier = 'clear_integration_identifier';
+  static const collectDeviceIdentifiers = 'collect_device_identifiers';
 }
