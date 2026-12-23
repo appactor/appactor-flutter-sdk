@@ -200,12 +200,10 @@ internal class AppActorFlutterPluginTest {
     fun onMethodCall_execute_removedCommandsReturn1003FromNativeRouter() {
         val plugin = attach()
         val removedMethods = listOf(
-            "set_integration_identifier",
             "update_attribution",
             "set_push_token",
             "collect_iab_tcf_consent",
             "collect_attribution_from_url",
-            "collect_device_identifiers",
             "set_ad_consent",
             "enable_install_referrer",
         )
@@ -244,5 +242,59 @@ internal class AppActorFlutterPluginTest {
         assertNotNull(response)
         assertTrue(response.contains("\"success\""), "Expected success envelope, got: $response")
         assertFalse(response.contains("\"error\""), "Unexpected error envelope, got: $response")
+    }
+
+    @Test
+    fun onMethodCall_execute_integrationCommandsAreRegisteredAndValidateDisallowedKeys() {
+        val plugin = attach()
+        val registered = AppActorPlugin.registeredMethods
+        val calls = listOf(
+            "set_integration_consent" to """{"purpose":"attribution","decision":"granted"}""",
+            "set_integration_identifier" to """{"identifier":"appsflyer_id","value":"af123"}""",
+            "set_integration_identifiers" to """{"identifiers":{"appsflyer_id":"af123"}}""",
+            "clear_integration_identifier" to """{"identifier":"appsflyer_id"}""",
+            "collect_device_identifiers" to """{}""",
+        )
+        for ((method, json) in calls) {
+            assertTrue(registered.contains(method), "Expected $method to be registered")
+            val mockResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
+            plugin.onMethodCall(MethodCall("execute", mapOf("method" to method, "json" to json)), mockResult)
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            val captor = ArgumentCaptor.forClass(Any::class.java)
+            Mockito.verify(mockResult).success(captor.capture())
+            val response = captor.value as? String
+            assertNotNull(response, "Expected JSON envelope string for $method")
+            assertFalse(
+                Regex("\"code\"\\s*:\\s*1003").containsMatchIn(response),
+                "Expected $method to be dispatched instead of 1003, got: $response",
+            )
+            assertTrue(
+                Regex("\"code\"\\s*:\\s*2001").containsMatchIn(response),
+                "Expected unconfigured code 2001 for $method, got: $response",
+            )
+        }
+
+        val disallowed = listOf(
+            """{"identifier":"gps_adid","value":"123e4567-e89b-12d3-a456-426614174000"}""",
+            """{"identifier":"meta_external_id","value":"srv_123"}""",
+        )
+        for (json in disallowed) {
+            val mockResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
+            plugin.onMethodCall(
+                MethodCall("execute", mapOf("method" to "set_integration_identifier", "json" to json)),
+                mockResult,
+            )
+            mainDispatcher.scheduler.advanceUntilIdle()
+
+            val captor = ArgumentCaptor.forClass(Any::class.java)
+            Mockito.verify(mockResult).success(captor.capture())
+            val response = captor.value as? String
+            assertNotNull(response, "Expected JSON envelope string for $json")
+            assertTrue(
+                Regex("\"code\"\\s*:\\s*1002").containsMatchIn(response),
+                "Expected code 1002 for disallowed identifier $json, got: $response",
+            )
+        }
     }
 }

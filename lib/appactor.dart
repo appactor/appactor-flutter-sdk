@@ -21,5 +21,6 @@ export 'src/extensions/appactor_identity.dart';
 export 'src/extensions/appactor_purchase.dart';
 export 'src/extensions/appactor_data.dart';
 export 'src/extensions/appactor_attributes.dart';
+export 'src/extensions/appactor_integrations.dart';
 export 'src/extensions/appactor_config.dart';
 export 'src/extensions/appactor_ios.dart';

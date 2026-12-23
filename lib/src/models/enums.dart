@@ -228,3 +228,98 @@ enum AppActorSubscriptionReplacementMode {
     return null;
   }
 }
+
+enum AppActorIntegrationIdentifier {
+  appsFlyerId,
+  adjustAdid,
+  appMetricaDeviceId,
+  singularDeviceId,
+  ga4AppInstanceId,
+  amplitudeDeviceId,
+  appMetricaProfileId,
+  branchDeveloperIdentity,
+  metaFbc,
+  metaFbp,
+  ga4ClientId,
+  oneSignalExternalId,
+  brazeExternalId,
+  postHogDistinctId,
+  mixpanelDistinctId,
+  amplitudeUserId;
+
+  String get wireValue => switch (this) {
+        appsFlyerId => 'appsflyer_id',
+        adjustAdid => 'adjust_adid',
+        appMetricaDeviceId => 'appmetrica_device_id',
+        singularDeviceId => 'singular_device_id',
+        ga4AppInstanceId => 'ga4_app_instance_id',
+        amplitudeDeviceId => 'amplitude_device_id',
+        appMetricaProfileId => 'appmetrica_profile_id',
+        branchDeveloperIdentity => 'branch_developer_identity',
+        metaFbc => 'meta_fbc',
+        metaFbp => 'meta_fbp',
+        ga4ClientId => 'ga4_client_id',
+        oneSignalExternalId => 'onesignal_external_id',
+        brazeExternalId => 'braze_external_id',
+        postHogDistinctId => 'posthog_distinct_id',
+        mixpanelDistinctId => 'mixpanel_distinct_id',
+        amplitudeUserId => 'amplitude_user_id',
+      };
+
+  static AppActorIntegrationIdentifier? fromString(String? value) {
+    if (value == null) return null;
+    for (final e in values) {
+      if (e.wireValue == value || e.name == value) return e;
+    }
+    return null;
+  }
+}
+
+enum AppActorIntegrationConsentPurpose {
+  attribution,
+  advertising,
+  analyticsIdentity;
+
+  String get wireValue => switch (this) {
+        analyticsIdentity => 'analytics_identity',
+        _ => name,
+      };
+
+  static AppActorIntegrationConsentPurpose? fromString(String? value) {
+    if (value == null) return null;
+    for (final e in values) {
+      if (e.wireValue == value || e.name == value) return e;
+    }
+    return null;
+  }
+}
+
+enum AppActorIntegrationConsentDecision {
+  granted,
+  denied;
+
+  String get wireValue => name;
+
+  static AppActorIntegrationConsentDecision? fromString(String? value) {
+    if (value == null) return null;
+    for (final e in values) {
+      if (e.wireValue == value || e.name == value) return e;
+    }
+    return null;
+  }
+}
+
+enum AppActorIntegrationEnvironment {
+  production,
+  sandbox;
+
+  String get wireValue => name;
+
+  static AppActorIntegrationEnvironment? fromString(String? value) {
+    if (value == null) return null;
+    for (final e in values) {
+      if (e.wireValue == value || e.name == value) return e;
+    }
+    return null;
+  }
+}

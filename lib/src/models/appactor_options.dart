@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'enums.dart';
+
 enum AppActorLogLevel {
   debug,
   verbose,
@@ -20,25 +22,37 @@ enum AppActorLogLevel {
 @immutable
 class AppActorOptions {
   final AppActorLogLevel? logLevel;
+  final AppActorIntegrationEnvironment? integrationEnvironment;
 
-  const AppActorOptions({this.logLevel});
+  const AppActorOptions({
+    this.logLevel,
+    this.integrationEnvironment,
+  });
 
   Map<String, dynamic> toJson() {
-    return {if (logLevel != null) 'log_level': logLevel!.wireValue};
+    return {
+      if (logLevel != null) 'log_level': logLevel!.wireValue,
+      if (integrationEnvironment != null)
+        'integration_environment': integrationEnvironment!.wireValue,
+    };
   }
 
   @override
-  String toString() => 'AppActorOptions(logLevel: $logLevel)';
+  String toString() =>
+      'AppActorOptions('
+      'logLevel: $logLevel, '
+      'integrationEnvironment: $integrationEnvironment)';
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AppActorOptions &&
           runtimeType == other.runtimeType &&
-          logLevel == other.logLevel;
+          logLevel == other.logLevel &&
+          integrationEnvironment == other.integrationEnvironment;
 
   @override
-  int get hashCode => logLevel.hashCode;
+  int get hashCode => Object.hash(logLevel, integrationEnvironment);
 }
 
 /// Platform-specific public API keys for Flutter wrappers.
