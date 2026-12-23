@@ -1,5 +1,5 @@
 group = "com.appactor.appactor_flutter"
-version = "0.0.1"
+version = "0.0.2"
 
 buildscript {
     val kotlinVersion = "2.2.20"

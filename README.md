@@ -23,7 +23,7 @@ Run `flutter pub add appactor` or add the dependency to `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  appactor: ^0.0.1
+  appactor: ^0.0.2
 ```
 
 If you use `appactor_flutter`, remove it before adding `appactor`.

@@ -1,6 +1,6 @@
 name: appactor
 description: AppActor Flutter SDK — server-authoritative in-app purchase management for iOS and Android.
-version: 0.0.1
+version: 0.0.2
 homepage: https://appactor.com
 repository: https://github.com/appactor/appactor-flutter-sdk
 issue_tracker: https://github.com/appactor/appactor-flutter-sdk/issues
