@@ -93,5 +93,15 @@ void main() {
       return '{"success":{"result":"invalid_token"}}';
     });
     expect((await AppActor.instance.redeemWebPurchase(redemption)).isInvalidToken, isTrue);
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async {
+      return '{"success":{"result":"expired"}}';
+    });
+    final expired = await AppActor.instance.redeemWebPurchase(redemption);
+    expect(expired.status, AppActorWebPurchaseRedemptionStatus.expired);
+    expect(expired.isExpired, isTrue);
+    expect(expired.isInvalidToken, isFalse);
+    expect(expired.isAlreadyOwned, isFalse);
   });
 }

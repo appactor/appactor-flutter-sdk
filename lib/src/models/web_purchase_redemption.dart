@@ -92,6 +92,7 @@ enum AppActorWebPurchaseRedemptionStatus {
   success,
   invalidToken,
   alreadyOwned,
+  expired,
   error;
 
   static AppActorWebPurchaseRedemptionStatus fromWire(String? value) {
@@ -102,6 +103,8 @@ enum AppActorWebPurchaseRedemptionStatus {
         return AppActorWebPurchaseRedemptionStatus.alreadyOwned;
       case 'invalid_token':
         return AppActorWebPurchaseRedemptionStatus.invalidToken;
+      case 'expired':
+        return AppActorWebPurchaseRedemptionStatus.expired;
       default:
         return AppActorWebPurchaseRedemptionStatus.error;
     }
@@ -126,6 +129,7 @@ class AppActorWebPurchaseRedemptionResult {
       status == AppActorWebPurchaseRedemptionStatus.invalidToken;
   bool get isAlreadyOwned =>
       status == AppActorWebPurchaseRedemptionStatus.alreadyOwned;
+  bool get isExpired => status == AppActorWebPurchaseRedemptionStatus.expired;
   bool get isError => status == AppActorWebPurchaseRedemptionStatus.error;
 
   factory AppActorWebPurchaseRedemptionResult.fromJson(
