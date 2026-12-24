@@ -1,5 +1,5 @@
 group = "com.appactor.appactor_flutter"
-version = "0.0.2"
+version = "0.0.3"
 
 buildscript {
     val kotlinVersion = "2.2.20"
@@ -71,7 +71,7 @@ android {
 }
 
 dependencies {
-    implementation("com.appactor.sdk:appactor-plugin:0.0.2")
+    implementation("com.appactor.sdk:appactor-plugin:0.0.3")
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.mockito:mockito-core:5.14.2")
