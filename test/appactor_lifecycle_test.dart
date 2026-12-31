@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:appactor/appactor.dart';
 import 'package:appactor/src/appactor_platform.dart';
@@ -101,6 +102,11 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('Flutter SDK version matches pubspec.yaml', () {
+    final lines = File('pubspec.yaml').readAsLinesSync();
+    expect(lines, contains('version: $appActorSdkVersion'));
   });
 
   test('store and iOS methods follow the Flutter target platform', () async {
