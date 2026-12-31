@@ -57,7 +57,8 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
             let wasListening = receivesEvents
             receivesEvents = true
             if wasListening {
-                clearOwnedHandlers { result(nil) }
+                let coldStart = (call.arguments as? [String: Any])?["cold_start"] as? Bool ?? true
+                clearOwnedHandlers(includeUI: coldStart) { result(nil) }
             } else {
                 result(nil)
             }
@@ -149,10 +150,12 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
         detach()
     }
 
-    // A hot restart replaces the Dart isolate but keeps the engine and native SDK.
-    private func clearOwnedHandlers(completion: @escaping () -> Void = {}) {
-        let names = Self.actionOwners.compactMap { $0.value === self ? $0.key : nil }
-        let clearURL = Self.urlOpenerOwner === self
+    // Only detach and hot restart invalidate this engine's Dart UI handlers.
+    private func clearOwnedHandlers(includeUI: Bool = true, completion: @escaping () -> Void = {}) {
+        let names: [String] = includeUI
+            ? Self.actionOwners.compactMap { $0.value === self ? $0.key : nil }
+            : []
+        let clearURL = includeUI && Self.urlOpenerOwner === self
         let clearIdentity = Self.identityTokenProviderOwner === self
         for name in names { Self.actionOwners.removeValue(forKey: name) }
         if clearURL { Self.urlOpenerOwner = nil }
@@ -225,16 +228,42 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
         return !(error is NSNull)
     }
 
+    private static func completeUnavailable(_ name: String, _ json: String) {
+        guard let request = jsonObject(from: json),
+              let callId = request["call_id"] as? String else { return }
+        var reply: [String: Any] = ["call_id": callId]
+        let method: String
+        switch name {
+        case "screen_action_requested":
+            method = "complete_screen_action"
+            if let actionId = request["action_id"] as? String { reply["action_id"] = actionId }
+            reply["status"] = "unavailable"
+        case "screen_url_open_requested":
+            method = "complete_url_open"
+            reply["opened"] = false
+        default:
+            return
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: reply) else { return }
+        let payload = String(decoding: data, as: UTF8.self)
+        Task { @MainActor in
+            _ = await AppActorUIPlugin.shared.execute(method: method, withJson: payload)
+        }
+    }
+
     private static func deliver(_ name: String, _ json: String) {
         let event = ["name": name, "json": json]
         switch name {
         case "screen_action_requested":
             guard let actionName = trimmedActionName(from: json),
-                  let owner = actionOwners[actionName],
-                  owner.receivesEvents else { return }
+                  let owner = actionOwners[actionName] else {
+                return completeUnavailable(name, json)
+            }
+            guard owner.receivesEvents else { return }
             owner.channel?.invokeMethod("event", arguments: event)
         case "screen_url_open_requested":
-            guard let owner = urlOpenerOwner, owner.receivesEvents else { return }
+            guard let owner = urlOpenerOwner else { return completeUnavailable(name, json) }
+            guard owner.receivesEvents else { return }
             owner.channel?.invokeMethod("event", arguments: event)
         case "identity_token_requested":
             guard let owner = identityTokenProviderOwner, owner.receivesEvents else { return }

@@ -66,6 +66,8 @@ class AppActorPlatform {
 
   static bool _initialized = false;
   static Future<void>? _listeningFuture;
+  // A normal reset keeps the isolate's UI handlers alive. A hot restart does not.
+  static bool _hasConnectedInIsolate = false;
 
   static void ensureInitialized() {
     if (_initialized) return;
@@ -83,8 +85,13 @@ class AppActorPlatform {
     }
     final existing = _listeningFuture;
     if (existing != null) return existing;
-    final future = _channel.invokeMethod<void>('listen').catchError(
-      (Object error, StackTrace stackTrace) {
+    final future = _channel.invokeMethod<void>('listen', {
+      'cold_start': !_hasConnectedInIsolate,
+    }).then<void>(
+      (_) {
+        _hasConnectedInIsolate = true;
+      },
+      onError: (Object error, StackTrace stackTrace) {
         _listeningFuture = null;
         if (error is MissingPluginException) {
           Error.throwWithStackTrace(
@@ -116,6 +123,12 @@ class AppActorPlatform {
     _initialized = false;
     _listeningFuture = null;
     _pendingPurchaseIntents.clear();
+  }
+
+  @visibleForTesting
+  static void resetStateForTest() {
+    resetState();
+    _hasConnectedInIsolate = false;
   }
 
   static void _holdPurchaseIntent(Map<String, dynamic> json) {

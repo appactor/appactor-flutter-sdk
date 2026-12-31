@@ -53,10 +53,10 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
         }
     }
 
-    // A hot restart replaces the Dart isolate but keeps the engine and native SDK.
-    private fun clearOwnedHandlers(onComplete: () -> Unit = {}) {
-        val names = actionOwners.filterValues { it === this }.keys
-        val clearUrl = urlOpenerOwner?.get() === this
+    // Only detach and hot restart invalidate this engine's Dart UI handlers.
+    private fun clearOwnedHandlers(includeUi: Boolean = true, onComplete: () -> Unit = {}) {
+        val names = if (includeUi) actionOwners.filterValues { it === this }.keys else emptySet()
+        val clearUrl = includeUi && urlOpenerOwner?.get() === this
         val clearIdentity = identityTokenProviderOwner?.get() === this
         actionOwners.keys.removeAll(names)
         if (clearUrl) urlOpenerOwner = null
@@ -85,7 +85,8 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
                 val wasListening = receivesEvents
                 receivesEvents = true
                 if (wasListening) {
-                    clearOwnedHandlers { result.success(null) }
+                    val coldStart = call.argument<Boolean>("cold_start") ?: true
+                    clearOwnedHandlers(includeUi = coldStart) { result.success(null) }
                 } else {
                     result.success(null)
                 }
@@ -264,16 +265,32 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
             return obj.has("error") && !obj.isNull("error")
         }
 
+        private fun completeUnavailable(name: String, json: String) {
+            val request = parseJsonObject(json) ?: return
+            val callId = request.opt("call_id") as? String ?: return
+            val reply = JSONObject().put("call_id", callId)
+            when (name) {
+                "screen_action_requested" -> {
+                    (request.opt("action_id") as? String)?.let { reply.put("action_id", it) }
+                    reply.put("status", "unavailable")
+                    AppActorUIPlugin.execute("complete_screen_action", reply.toString()) {}
+                }
+                "screen_url_open_requested" -> {
+                    reply.put("opened", false)
+                    AppActorUIPlugin.execute("complete_url_open", reply.toString()) {}
+                }
+            }
+        }
+
         internal fun deliver(name: String, json: String) {
             val event = mapOf<String, Any>("name" to name, "json" to json)
             when (name) {
                 "screen_action_requested" -> {
-                    val actionName = trimmedActionName(json) ?: return
-                    val owner = actionOwners[actionName] ?: return
+                    val owner = actionOwners[trimmedActionName(json)] ?: return completeUnavailable(name, json)
                     if (owner.receivesEvents) owner.channel?.invokeMethod("event", event)
                 }
                 "screen_url_open_requested" -> {
-                    val owner = urlOpenerOwner?.get() ?: return
+                    val owner = urlOpenerOwner?.get() ?: return completeUnavailable(name, json)
                     if (owner.receivesEvents) owner.channel?.invokeMethod("event", event)
                 }
                 "identity_token_requested" -> {

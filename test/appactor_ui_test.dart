@@ -13,6 +13,7 @@ void main() {
 
   const channel = MethodChannel('appactor_flutter');
   final events = <String>[];
+  final listenColdStarts = <bool>[];
   final calls = <({String method, Map<String, dynamic> payload})>[];
   Future<String> Function(String method, Map<String, dynamic> payload)?
       executeOverride;
@@ -21,6 +22,7 @@ void main() {
   Future<dynamic> handleCall(MethodCall call) async {
     if (call.method == 'listen') {
       events.add('listen');
+      listenColdStarts.add((call.arguments as Map)['cold_start'] as bool);
       if (listenOverride != null) {
         await listenOverride!();
       }
@@ -94,17 +96,18 @@ void main() {
 
   setUp(() async {
     events.clear();
+    listenColdStarts.clear();
     calls.clear();
     executeOverride = null;
     listenOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, handleCall);
-    AppActorPlatform.resetState();
+    AppActorPlatform.resetStateForTest();
     AppActorUI.instance.resetForTesting();
   });
 
   tearDown(() {
-    AppActorPlatform.resetState();
+    AppActorPlatform.resetStateForTest();
     AppActorUI.instance.resetForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
@@ -670,6 +673,15 @@ void main() {
       ],
       shouldDismiss: false,
     );
+  });
+
+  test('configure after reset reconnects without a cold start', () async {
+    await AppActor.instance.configure('pk_test');
+    await AppActorPlatform.ensureListening();
+    await AppActor.instance.reset();
+    await AppActor.instance.configure('pk_test');
+
+    expect(listenColdStarts, [true, false]);
   });
 
   test('global onEvent survives configure and reset, and clears in resetForTesting',

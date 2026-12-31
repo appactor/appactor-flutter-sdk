@@ -14,8 +14,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito
+import org.mockito.stubbing.Answer
 import java.lang.ref.WeakReference
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -268,6 +270,39 @@ internal class AppActorFlutterPluginTest {
         assertEquals(2, ownerMessenger.eventsSent())
     }
 
+    private fun register(plugin: AppActorFlutterPlugin, method: String, json: String) {
+        plugin.onMethodCall(
+            MethodCall("execute", mapOf("method" to method, "json" to json)),
+            Mockito.mock(MethodChannel.Result::class.java),
+        )
+    }
+
+    private fun reconnect(plugin: AppActorFlutterPlugin, coldStart: Boolean) {
+        val result = Mockito.mock(MethodChannel.Result::class.java)
+        plugin.onMethodCall(MethodCall("listen", mapOf("cold_start" to coldStart)), result)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        Mockito.verify(result).success(null)
+    }
+
+    @Test
+    fun resetListen_keepsActionsAndUrlOpenerButClearsIdentityProvider() {
+        val messenger = Mockito.mock(BinaryMessenger::class.java)
+        val owner = attach(messenger)
+        listen(owner)
+        register(owner, "register_screen_action", """{"name":"review"}""")
+        register(owner, "set_url_opener_enabled", """{"enabled":true}""")
+        register(owner, "set_identity_token_provider_enabled", """{"enabled":true}""")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        reconnect(owner, coldStart = false)
+        AppActorFlutterPlugin.deliver("screen_action_requested", """{"name":"review"}""")
+        assertEquals(1, messenger.eventsSent())
+        AppActorFlutterPlugin.deliver("screen_url_open_requested", """{"url":"app://help"}""")
+        assertEquals(2, messenger.eventsSent())
+        AppActorFlutterPlugin.deliver("identity_token_requested", """{"call_id":"id_1"}""")
+        assertEquals(2, messenger.eventsSent())
+    }
+
     @Test
     fun hotRestartListen_clearsOnlyTheRestartingEnginesActionsAndUrlOpener() {
         val ownerMessenger = Mockito.mock(BinaryMessenger::class.java)
@@ -277,12 +312,6 @@ internal class AppActorFlutterPluginTest {
         listen(owner)
         listen(other)
 
-        fun register(plugin: AppActorFlutterPlugin, method: String, json: String) {
-            plugin.onMethodCall(
-                MethodCall("execute", mapOf("method" to method, "json" to json)),
-                Mockito.mock(MethodChannel.Result::class.java),
-            )
-        }
         register(owner, "register_screen_action", """{"name":"review"}""")
         register(owner, "register_screen_action", """{"name":"notify"}""")
         register(owner, "set_url_opener_enabled", """{"enabled":true}""")
@@ -299,13 +328,38 @@ internal class AppActorFlutterPluginTest {
         assertEquals(3, ownerMessenger.eventsSent())
         assertEquals(1, otherMessenger.eventsSent())
 
-        val result = Mockito.mock(MethodChannel.Result::class.java)
-        owner.onMethodCall(MethodCall("listen", null), result)
-        mainDispatcher.scheduler.advanceUntilIdle()
-        Mockito.verify(result).success(null)
+        reconnect(owner, coldStart = true)
         deliverRequests()
         assertEquals(3, ownerMessenger.eventsSent())
         assertEquals(2, otherMessenger.eventsSent())
+    }
+
+    @Test
+    fun requestsWithoutOwner_completeImmediately() {
+        val replies = mutableListOf<Pair<String, JSONObject>>()
+        val capture = Answer<Any?> { call ->
+            assertEquals("execute", call.method.name)
+            replies += call.getArgument<String>(0) to JSONObject(call.getArgument<String>(1))
+            null
+        }
+        Mockito.mockStatic(AppActorUIPlugin::class.java, capture).use {
+            AppActorFlutterPlugin.deliver(
+                "screen_action_requested",
+                """{"call_id":"c1","action_id":"a1","name":"missing"}""",
+            )
+            AppActorFlutterPlugin.deliver(
+                "screen_url_open_requested",
+                """{"call_id":"c2","url":"app://help"}""",
+            )
+        }
+        assertEquals(listOf("complete_screen_action", "complete_url_open"), replies.map { it.first })
+        val action = replies[0].second
+        assertEquals("c1", action.get("call_id"))
+        assertEquals("a1", action.get("action_id"))
+        assertEquals("unavailable", action.get("status"))
+        val url = replies[1].second
+        assertEquals("c2", url.get("call_id"))
+        assertEquals(false, url.get("opened"))
     }
 
     @Test
