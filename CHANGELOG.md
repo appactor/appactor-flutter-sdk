@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13
+
+- Updated the native dependencies to iOS AppActorPlugin 0.1.18 and Android appactor-plugin 0.1.17. The native SDKs prioritize the first two pages, share image downloads across sizes, and prevent stale previews after reset.
+
 ## 0.1.12
 
 - Exposed screen answers through `AppActorScreenEventType.answersCollected` and `AppActorScreenActionContext.answers`.
