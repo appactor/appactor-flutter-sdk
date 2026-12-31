@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../internal/deep_equals.dart';
+
 /// Lifecycle, commerce, and action event types emitted by presented screens.
 enum AppActorScreenEventType {
   presented('presented'),
@@ -12,6 +14,7 @@ enum AppActorScreenEventType {
   flowRequested('flow_requested'),
   offerCodeRedemptionRequested('offer_code_redemption_requested'),
   manageSubscriptionsRequested('manage_subscriptions_requested'),
+  answersCollected('answers_collected'),
   unknown('unknown');
 
   const AppActorScreenEventType(this.wireValue);
@@ -29,6 +32,7 @@ enum AppActorScreenEventType {
         'flow_requested' => flowRequested,
         'offer_code_redemption_requested' => offerCodeRedemptionRequested,
         'manage_subscriptions_requested' => manageSubscriptionsRequested,
+        'answers_collected' => answersCollected,
         _ => unknown,
       };
 }
@@ -99,6 +103,7 @@ class AppActorScreenEvent {
   final String? value;
   final String? message;
   final String? flowId;
+  final Map<String, Object?>? answers;
 
   const AppActorScreenEvent({
     required this.presentationId,
@@ -117,6 +122,7 @@ class AppActorScreenEvent {
     this.value,
     this.message,
     this.flowId,
+    this.answers,
   });
 
   factory AppActorScreenEvent.fromJson(Map<String, dynamic> json) {
@@ -124,6 +130,7 @@ class AppActorScreenEvent {
     final type = AppActorScreenEventType.fromString(rawType);
     final rawOutcome = json['outcome'] as String?;
     final rawKeys = json['active_entitlement_keys'];
+    final rawAnswers = json['answers'];
 
     return AppActorScreenEvent(
       presentationId: json['presentation_id'] as String? ?? '',
@@ -150,6 +157,9 @@ class AppActorScreenEvent {
       value: json['value'] as String?,
       message: json['message'] as String?,
       flowId: json['flow_id'] as String?,
+      answers: rawAnswers is Map
+          ? Map<String, Object?>.unmodifiable(rawAnswers)
+          : null,
     );
   }
 
@@ -173,7 +183,8 @@ class AppActorScreenEvent {
           payload == other.payload &&
           value == other.value &&
           message == other.message &&
-          flowId == other.flowId;
+          flowId == other.flowId &&
+          jsonValueEquals(answers, other.answers);
 
   @override
   int get hashCode => Object.hash(
@@ -195,6 +206,7 @@ class AppActorScreenEvent {
         value,
         message,
         flowId,
+        jsonValueHash(answers),
       );
 
   @override

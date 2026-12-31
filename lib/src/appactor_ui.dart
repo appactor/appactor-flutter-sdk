@@ -192,21 +192,20 @@ class AppActorUI {
     );
   }
 
-  /// Dismisses the active screen presentation, if one is currently tracked.
+  /// Dismisses the active screen, even if Flutter lost track of it on restart.
   ///
-  /// Returns `false` if no active presentation is tracked, if the native
-  /// bridge reports nothing was dismissed, or if the bridge call fails.
+  /// Returns `false` if the native bridge reports nothing was dismissed or
+  /// if the bridge call fails.
   /// Tracking remains active until the native `dismissed` event arrives so
   /// callbacks still receive it.
   Future<bool> dismiss() async {
-    if (_presentations.isEmpty) return false;
-    final presentationId = _presentations.keys.last;
+    final presentationId = _presentations.keys.lastOrNull;
     final entry = _presentations[presentationId];
     final Map<String, dynamic> result;
     try {
       result = await AppActorPlatform.execute(
         MethodNames.dismissScreen,
-        {'presentation_id': presentationId},
+        {if (presentationId != null) 'presentation_id': presentationId},
       );
     } catch (_) {
       return false;
@@ -422,17 +421,20 @@ class AppActorUI {
       entry.autoDismissRequested = true;
       // Schedule after the stream's microtask so local -> global -> stream
       // completes before native dismiss_screen is invoked.
-      scheduleMicrotask(() {
+      scheduleMicrotask(() async {
         if (!identical(_presentations[event.presentationId], entry)) return;
-        unawaited(
-          AppActorPlatform.execute(
+        try {
+          final result = await AppActorPlatform.execute(
             MethodNames.dismissScreen,
             {'presentation_id': event.presentationId},
-          ).catchError((Object e, StackTrace st) {
-            debugPrint('AppActorUI: failed to auto-dismiss screen: $e\n$st');
-            return <String, dynamic>{};
-          }),
-        );
+          );
+          if (result['dismissed'] == true) return;
+        } catch (e, st) {
+          debugPrint('AppActorUI: failed to auto-dismiss screen: $e\n$st');
+        }
+        if (identical(_presentations[event.presentationId], entry)) {
+          entry.autoDismissRequested = false;
+        }
       });
     }
   }

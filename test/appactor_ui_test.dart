@@ -423,11 +423,65 @@ void main() {
     await sub.cancel();
   });
 
-  test('dismiss returns false when idle, calls dismiss_screen when presenting, and keeps tracking until dismissed',
-      () async {
-    expect(await AppActorUI.instance.dismiss(), isFalse);
-    expect(calls, isEmpty);
+  test('answers_collected delivers typed answers to the presentation', () async {
+    final received = <AppActorScreenEvent>[];
+    await AppActorUI.instance.presentPlacement('survey', onEvent: received.add);
+    const answers = {
+      'choices': ['a', 'b'],
+      'age': 25,
+      'comment': null,
+    };
+    await emitNativeEvent('screen_event', {
+      'presentation_id': 'pres_1',
+      'type': 'answers_collected',
+      'answers': answers,
+    });
+    await pumpEventQueue();
 
+    final event = received.single;
+    expect(event.type, AppActorScreenEventType.answersCollected);
+    expect(event.type.wireValue, 'answers_collected');
+    expect(event.answers, answers);
+    expect(AppActorScreenEvent.fromJson({'type': 'presented'}).answers, isNull);
+  });
+
+  test('screen actions receive collected answers or an empty map', () async {
+    final contexts = <AppActorScreenActionContext>[];
+    await AppActorUI.instance.registerScreenAction('submit', (context) {
+      contexts.add(context);
+      return const AppActorScreenCustomActionResult.completed();
+    });
+    await emitNativeEvent('screen_action_requested', {
+      'call_id': 'with_answers',
+      'name': 'submit',
+      'answers': {'opt_in': true, 'comment': null},
+    });
+    await emitNativeEvent('screen_action_requested', {
+      'call_id': 'without_answers',
+      'name': 'submit',
+    });
+    await pumpEventQueue();
+
+    expect(contexts.first.answers, {'opt_in': true, 'comment': null});
+    expect(contexts.last.answers, isEmpty);
+    expect(contexts.last, const AppActorScreenActionContext(name: 'submit'));
+    expect(contexts.first, isNot(contexts.last));
+  });
+
+  test('dismiss without tracking asks native to dismiss the active screen',
+      () async {
+    expect(await AppActorUI.instance.dismiss(), isTrue);
+    expect(calls.single.method, 'dismiss_screen');
+    expect(calls.single.payload, isEmpty);
+    expect(AppActorUI.instance.isPresenting, isFalse);
+
+    executeOverride = (_, _) async => jsonEncode({
+      'success': {'dismissed': false},
+    });
+    expect(await AppActorUI.instance.dismiss(), isFalse);
+  });
+
+  test('dismiss targets the tracked presentation until dismissed', () async {
     var dismissResponse = jsonEncode({
       'success': {'dismissed': true},
     });
@@ -487,6 +541,38 @@ void main() {
     expect(localEvents, [AppActorScreenEventType.dismissed]);
     expect(globalEvents, [('main', AppActorScreenEventType.dismissed)]);
   });
+
+  for (final failure in ['error', 'dismissed: false']) {
+    test('auto-dismiss retries on the next restore after $failure', () async {
+      await AppActorUI.instance.presentPlacement('main');
+      calls.clear();
+      executeOverride = (_, _) async => jsonEncode({
+        if (failure == 'error')
+          'error': {'code': 3006, 'message': 'transient'}
+        else
+          'success': {'dismissed': false},
+      });
+      await emitNativeEvent('screen_event', {
+        'presentation_id': 'pres_1',
+        'type': 'purchase',
+        'outcome': 'success',
+      });
+      await pumpEventQueue();
+      expect(calls.single.method, 'dismiss_screen');
+
+      executeOverride = null;
+      await emitNativeEvent('screen_event', {
+        'presentation_id': 'pres_1',
+        'type': 'restore',
+        'outcome': 'success',
+        'active_entitlement_count': 1,
+      });
+      await pumpEventQueue();
+      expect(calls, hasLength(2));
+      expect(calls.last.method, 'dismiss_screen');
+      expect(calls.last.payload, {'presentation_id': 'pres_1'});
+    });
+  }
 
   test('dismissOnPurchase handles purchase and restore outcomes and delivers event before dismiss_screen',
       () async {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12
+
+- Exposed screen answers through `AppActorScreenEventType.answersCollected` and `AppActorScreenActionContext.answers`.
+- Fixed automatic dismissal retries on the next eligible purchase or restore and enabled `dismiss()` after a Flutter hot restart.
+- Updated native SDKs to iOS `0.1.17` and Android `0.1.16`.
+
 ## 0.1.9
 
 - Updated native pins to iOS `AppActorPlugin` `0.1.14` (GitHub SPM) and Android `com.appactor.sdk:appactor-plugin:0.1.13` (Maven Central), bringing native SDK stabilization and 2-phase priority-lane media preload with URL-level image in-flight coalescing.
