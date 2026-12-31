@@ -13,6 +13,7 @@ void main() {
 
   const channel = MethodChannel('appactor_flutter');
   final events = <String>[];
+  final listenColdStarts = <bool>[];
   final calls = <({String method, Map<String, dynamic> payload})>[];
   Future<String> Function(String method, Map<String, dynamic> payload)?
       executeOverride;
@@ -21,6 +22,7 @@ void main() {
   Future<dynamic> handleCall(MethodCall call) async {
     if (call.method == 'listen') {
       events.add('listen');
+      listenColdStarts.add((call.arguments as Map)['cold_start'] as bool);
       if (listenOverride != null) {
         await listenOverride!();
       }
@@ -66,7 +68,6 @@ void main() {
           'success': {'presentation_id': payload['presentation_id'], 'state': 'active'},
         });
       case 'complete_screen_action':
-      case 'complete_permission_request':
       case 'complete_url_open':
         return jsonEncode({
           'success': {'accepted': true},
@@ -95,17 +96,18 @@ void main() {
 
   setUp(() async {
     events.clear();
+    listenColdStarts.clear();
     calls.clear();
     executeOverride = null;
     listenOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, handleCall);
-    AppActorPlatform.resetState();
+    AppActorPlatform.resetStateForTest();
     AppActorUI.instance.resetForTesting();
   });
 
   tearDown(() {
-    AppActorPlatform.resetState();
+    AppActorPlatform.resetStateForTest();
     AppActorUI.instance.resetForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
@@ -129,8 +131,6 @@ void main() {
         MethodNames.registerScreenAction,
         MethodNames.unregisterScreenAction,
         MethodNames.completeScreenAction,
-        MethodNames.setPermissionHandlerEnabled,
-        MethodNames.completePermissionRequest,
         MethodNames.setUrlOpenerEnabled,
         MethodNames.completeUrlOpen,
         MethodNames.recoverPresentation,
@@ -142,7 +142,6 @@ void main() {
       [
         'screen_event',
         'screen_action_requested',
-        'screen_permission_requested',
         'screen_url_open_requested',
       ],
     );
@@ -676,6 +675,15 @@ void main() {
     );
   });
 
+  test('configure after reset reconnects without a cold start', () async {
+    await AppActor.instance.configure('pk_test');
+    await AppActorPlatform.ensureListening();
+    await AppActor.instance.reset();
+    await AppActor.instance.configure('pk_test');
+
+    expect(listenColdStarts, [true, false]);
+  });
+
   test('global onEvent survives configure and reset, and clears in resetForTesting',
       () async {
     final globalEvents = <(String?, AppActorScreenEventType)>[];
@@ -726,8 +734,62 @@ void main() {
     expect(AppActorUI.instance.onEvent, isNull);
   });
 
-  test('correlated action and URL callbacks handle success, throw, and unregistered names',
-      () async {
+  test('requests without handlers complete immediately', () async {
+    await AppActorPlatform.ensureListening();
+    await emitNativeEvent('screen_action_requested', {
+      'call_id': 'call_foreign',
+      'action_id': 'act_foreign',
+      'name': 'foreign_action',
+    });
+    await emitNativeEvent('screen_url_open_requested', {
+      'call_id': 'url_missing',
+      'url': 'myapp://upgrade',
+    });
+    await pumpEventQueue();
+
+    expect(calls, hasLength(2));
+    expect(calls.first.method, 'complete_screen_action');
+    expect(calls.first.payload, {
+      'call_id': 'call_foreign',
+      'action_id': 'act_foreign',
+      'status': 'unavailable',
+    });
+    expect(calls.last.method, 'complete_url_open');
+    expect(calls.last.payload, {'call_id': 'url_missing', 'opened': false});
+  });
+
+  test('failed action replacement restores the previous handler', () async {
+    await AppActorUI.instance.registerScreenAction(
+      'open_help',
+      (_) => const AppActorScreenCustomActionResult.completed(value: 'original'),
+    );
+    executeOverride = (_, _) async => jsonEncode({
+      'error': {'code': 2003, 'message': 'Registration failed'},
+    });
+    await expectLater(
+      AppActorUI.instance.registerScreenAction(
+        ' open_help ',
+        (_) => const AppActorScreenCustomActionResult.cancelled(),
+      ),
+      throwsA(isA<AppActorError>()),
+    );
+    executeOverride = null;
+    calls.clear();
+    await emitNativeEvent('screen_action_requested', {
+      'call_id': 'call_retry',
+      'name': 'open_help',
+    });
+    await pumpEventQueue();
+
+    expect(calls.single.method, 'complete_screen_action');
+    expect(calls.single.payload, {
+      'call_id': 'call_retry',
+      'status': 'completed',
+      'value': 'original',
+    });
+  });
+
+  test('correlated action and URL callbacks handle success and errors', () async {
     await AppActorUI.instance.registerScreenAction('ok_action', (ctx) {
       expect(ctx.params, {'k': 'v'});
       expect(ctx.screenId, 'scr_1');
@@ -744,15 +806,6 @@ void main() {
     expect(events.first, 'listen');
     calls.clear();
 
-    // Unregistered action must not emit complete_screen_action.
-    await emitNativeEvent('screen_action_requested', {
-      'call_id': 'call_foreign',
-      'action_id': 'act_foreign',
-      'name': 'foreign_action',
-      'screen_id': 'scr_1',
-      'params': <String, dynamic>{},
-      'payload': null,
-    });
     await emitNativeEvent('screen_action_requested', {
       'call_id': 'call_ok',
       'action_id': 'act_ok',

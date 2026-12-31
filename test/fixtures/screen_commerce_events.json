@@ -1,0 +1,13 @@
+{
+  "purchase_success":    {"presentation_id":"p","type":"purchase","outcome":"success","package_key":"annual","product_id":"sku","transaction_id":"t1","active_entitlement_keys":["ads","pro"],"code":null,"message":null},
+  "purchase_empty":      {"presentation_id":"p","type":"purchase","outcome":"success","package_key":"annual","product_id":"sku","transaction_id":null,"active_entitlement_keys":[],"code":null,"message":null},
+  "purchase_queued":     {"presentation_id":"p","type":"purchase","outcome":"queued","package_key":"annual","product_id":"sku","transaction_id":"t2","active_entitlement_keys":null,"code":null,"message":null},
+  "purchase_queued_key": {"presentation_id":"p","type":"purchase","outcome":"queued","package_key":"annual","product_id":"sku","transaction_id":null,"active_entitlement_keys":["pro"],"code":null,"message":null},
+  "purchase_pending":    {"presentation_id":"p","type":"purchase","outcome":"pending","package_key":"annual","product_id":"sku","transaction_id":null,"active_entitlement_keys":null,"code":null,"message":null},
+  "purchase_cancelled":  {"presentation_id":"p","type":"purchase","outcome":"cancelled","package_key":"annual","product_id":"sku","transaction_id":null,"active_entitlement_keys":null,"code":null,"message":null},
+  "purchase_failed":     {"presentation_id":"p","type":"purchase","outcome":"failed","package_key":"annual","product_id":"sku","transaction_id":null,"active_entitlement_keys":null,"code":"PURCHASE_FAILED","message":"declined"},
+  "restore_success":     {"presentation_id":"p","type":"restore","outcome":"success","active_entitlement_count":2,"active_entitlement_keys":["ads","pro"],"code":null,"message":null},
+  "restore_empty":       {"presentation_id":"p","type":"restore","outcome":"success","active_entitlement_count":0,"active_entitlement_keys":[],"code":null,"message":null},
+  "restore_cancelled":   {"presentation_id":"p","type":"restore","outcome":"cancelled","active_entitlement_count":null,"active_entitlement_keys":null,"code":null,"message":null},
+  "restore_failed":      {"presentation_id":"p","type":"restore","outcome":"failed","active_entitlement_count":null,"active_entitlement_keys":null,"code":"RESTORE_FAILED","message":"offline"}
+}

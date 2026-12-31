@@ -41,13 +41,7 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
         onDetachedFromActivity()
         channel?.setMethodCallHandler(null)
         engines.remove(this)
-        actionOwners.entries.removeAll { it.value === this }
-        if (permissionOwner?.get() === this) permissionOwner = null
-        if (urlOpenerOwner?.get() === this) urlOpenerOwner = null
-        if (identityTokenProviderOwner?.get() === this) {
-            identityTokenProviderOwner = null
-            AppActorPlugin.execute("set_identity_token_provider_enabled", """{"enabled":false}""") {}
-        }
+        clearOwnedHandlers()
         if (engines.isEmpty()) {
             AppActorPlugin.stopEventListening()
             if (AppActorPlugin.eventListener === eventListener) {
@@ -59,16 +53,43 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
         }
     }
 
+    // Only detach and hot restart invalidate this engine's Dart UI handlers.
+    private fun clearOwnedHandlers(includeUi: Boolean = true, onComplete: () -> Unit = {}) {
+        val names = if (includeUi) actionOwners.filterValues { it === this }.keys else emptySet()
+        val clearUrl = includeUi && urlOpenerOwner?.get() === this
+        val clearIdentity = identityTokenProviderOwner?.get() === this
+        actionOwners.keys.removeAll(names)
+        if (clearUrl) urlOpenerOwner = null
+        if (clearIdentity) identityTokenProviderOwner = null
+
+        var pending = names.size + listOf(clearUrl, clearIdentity).count { it }
+        if (pending == 0) return onComplete()
+        val completed: (String) -> Unit = {
+            postToMain { if (--pending == 0) onComplete() }
+        }
+        for (name in names) {
+            val json = JSONObject().put("name", name).toString()
+            AppActorUIPlugin.execute("unregister_screen_action", json, completed)
+        }
+        if (clearUrl) {
+            AppActorUIPlugin.execute("set_url_opener_enabled", """{"enabled":false}""", completed)
+        }
+        if (clearIdentity) {
+            AppActorPlugin.execute("set_identity_token_provider_enabled", """{"enabled":false}""", completed)
+        }
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "listen" -> {
                 val wasListening = receivesEvents
                 receivesEvents = true
-                if (wasListening && identityTokenProviderOwner?.get() === this) {
-                    identityTokenProviderOwner = null
-                    AppActorPlugin.execute("set_identity_token_provider_enabled", """{"enabled":false}""") {}
+                if (wasListening) {
+                    val coldStart = call.argument<Boolean>("cold_start") ?: true
+                    clearOwnedHandlers(includeUi = coldStart) { result.success(null) }
+                } else {
+                    result.success(null)
                 }
-                result.success(null)
             }
             "execute" -> {
                 val method = call.argument<String>("method")
@@ -79,9 +100,9 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
                     "register_screen_action" -> {
                         val name = trimmedActionName(json)
                         if (name != null) {
-                            actionOwners[name] = this
+                            val alreadyOwned = actionOwners.put(name, this) === this
                             rollbackOwnership = { response ->
-                                if (isErrorEnvelope(response) && actionOwners[name] === this) {
+                                if (!alreadyOwned && isErrorEnvelope(response) && actionOwners[name] === this) {
                                     actionOwners.remove(name)
                                 }
                             }
@@ -95,23 +116,6 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
                                 return result.success("""{"success":true}""")
                             }
                             actionOwners.remove(name)
-                        }
-                    }
-                    "set_permission_handler_enabled" -> {
-                        val enabled = boolFlag("enabled", json)
-                        if (enabled == true) {
-                            permissionOwner = WeakReference(this)
-                            rollbackOwnership = { response ->
-                                if (isErrorEnvelope(response) && permissionOwner?.get() === this) {
-                                    permissionOwner = null
-                                }
-                            }
-                        } else if (enabled == false) {
-                            val owner = permissionOwner?.get()
-                            if (owner != null && owner !== this) {
-                                return result.success("""{"success":true}""")
-                            }
-                            permissionOwner = null
                         }
                     }
                     "set_url_opener_enabled" -> {
@@ -213,8 +217,6 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
             "register_screen_action",
             "unregister_screen_action",
             "complete_screen_action",
-            "set_permission_handler_enabled",
-            "complete_permission_request",
             "set_url_opener_enabled",
             "complete_url_open",
             "recover_presentation",
@@ -230,7 +232,6 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
         // handler starts a second engine that registers this plugin again. Main thread only.
         private val engines = mutableListOf<AppActorFlutterPlugin>()
         private val actionOwners = mutableMapOf<String, AppActorFlutterPlugin>()
-        private var permissionOwner: WeakReference<AppActorFlutterPlugin>? = null
         private var urlOpenerOwner: WeakReference<AppActorFlutterPlugin>? = null
         private var identityTokenProviderOwner: WeakReference<AppActorFlutterPlugin>? = null
 
@@ -264,20 +265,32 @@ class AppActorFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
             return obj.has("error") && !obj.isNull("error")
         }
 
+        private fun completeUnavailable(name: String, json: String) {
+            val request = parseJsonObject(json) ?: return
+            val callId = request.opt("call_id") as? String ?: return
+            val reply = JSONObject().put("call_id", callId)
+            when (name) {
+                "screen_action_requested" -> {
+                    (request.opt("action_id") as? String)?.let { reply.put("action_id", it) }
+                    reply.put("status", "unavailable")
+                    AppActorUIPlugin.execute("complete_screen_action", reply.toString()) {}
+                }
+                "screen_url_open_requested" -> {
+                    reply.put("opened", false)
+                    AppActorUIPlugin.execute("complete_url_open", reply.toString()) {}
+                }
+            }
+        }
+
         internal fun deliver(name: String, json: String) {
             val event = mapOf<String, Any>("name" to name, "json" to json)
             when (name) {
                 "screen_action_requested" -> {
-                    val actionName = trimmedActionName(json) ?: return
-                    val owner = actionOwners[actionName] ?: return
-                    if (owner.receivesEvents) owner.channel?.invokeMethod("event", event)
-                }
-                "screen_permission_requested" -> {
-                    val owner = permissionOwner?.get() ?: return
+                    val owner = actionOwners[trimmedActionName(json)] ?: return completeUnavailable(name, json)
                     if (owner.receivesEvents) owner.channel?.invokeMethod("event", event)
                 }
                 "screen_url_open_requested" -> {
-                    val owner = urlOpenerOwner?.get() ?: return
+                    val owner = urlOpenerOwner?.get() ?: return completeUnavailable(name, json)
                     if (owner.receivesEvents) owner.channel?.invokeMethod("event", event)
                 }
                 "identity_token_requested" -> {
