@@ -269,6 +269,46 @@ internal class AppActorFlutterPluginTest {
     }
 
     @Test
+    fun hotRestartListen_clearsOnlyTheRestartingEnginesActionsAndUrlOpener() {
+        val ownerMessenger = Mockito.mock(BinaryMessenger::class.java)
+        val otherMessenger = Mockito.mock(BinaryMessenger::class.java)
+        val owner = attach(ownerMessenger)
+        val other = attach(otherMessenger)
+        listen(owner)
+        listen(other)
+
+        fun register(plugin: AppActorFlutterPlugin, method: String, json: String) {
+            plugin.onMethodCall(
+                MethodCall("execute", mapOf("method" to method, "json" to json)),
+                Mockito.mock(MethodChannel.Result::class.java),
+            )
+        }
+        register(owner, "register_screen_action", """{"name":"review"}""")
+        register(owner, "register_screen_action", """{"name":"notify"}""")
+        register(owner, "set_url_opener_enabled", """{"enabled":true}""")
+        register(other, "register_screen_action", """{"name":"help"}""")
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        fun deliverRequests() {
+            for (name in listOf("review", "notify", "help")) {
+                AppActorFlutterPlugin.deliver("screen_action_requested", """{"name":"$name"}""")
+            }
+            AppActorFlutterPlugin.deliver("screen_url_open_requested", """{"url":"app://help"}""")
+        }
+        deliverRequests()
+        assertEquals(3, ownerMessenger.eventsSent())
+        assertEquals(1, otherMessenger.eventsSent())
+
+        val result = Mockito.mock(MethodChannel.Result::class.java)
+        owner.onMethodCall(MethodCall("listen", null), result)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        Mockito.verify(result).success(null)
+        deliverRequests()
+        assertEquals(3, ownerMessenger.eventsSent())
+        assertEquals(2, otherMessenger.eventsSent())
+    }
+
+    @Test
     fun hotRestartListen_onOwningEngine_clearsStaleIdentityTokenProviderOwner() {
         val otherMessenger = Mockito.mock(BinaryMessenger::class.java)
         val ownerMessenger = Mockito.mock(BinaryMessenger::class.java)
@@ -350,7 +390,7 @@ internal class AppActorFlutterPluginTest {
     @Test
     fun onMethodCall_execute_routesUiBridgeMethodsToUIPlugin() {
         val plugin = attach()
-        assertEquals(15, AppActorFlutterPlugin.uiMethods.size)
+        assertEquals(13, AppActorFlutterPlugin.uiMethods.size)
 
         val infoResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
         plugin.onMethodCall(

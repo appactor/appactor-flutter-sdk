@@ -228,6 +228,7 @@ class AppActorUI {
     _validateNonBlank(name, 'name');
     final trimmed = name.trim();
     await AppActorPlatform.ensureListening();
+    final previous = _actionHandlers[trimmed];
     _actionHandlers[trimmed] = handler;
     try {
       await AppActorPlatform.execute(
@@ -236,7 +237,11 @@ class AppActorUI {
       );
     } catch (_) {
       if (identical(_actionHandlers[trimmed], handler)) {
-        _actionHandlers.remove(trimmed);
+        if (previous == null) {
+          _actionHandlers.remove(trimmed);
+        } else {
+          _actionHandlers[trimmed] = previous;
+        }
       }
       rethrow;
     }
@@ -459,11 +464,12 @@ class AppActorUI {
       return;
     }
     final handler = _actionHandlers[name] ?? _actionHandlers[name.trim()];
-    if (handler == null) return;
 
     AppActorScreenCustomActionResult result;
     try {
-      result = await handler(AppActorScreenActionContext.fromJson(data));
+      result = handler == null
+          ? const AppActorScreenCustomActionResult.unavailable()
+          : await handler(AppActorScreenActionContext.fromJson(data));
     } catch (e) {
       result = AppActorScreenCustomActionResult.failed(message: e.toString());
     }
@@ -486,12 +492,10 @@ class AppActorUI {
     if (callId == null || callId.trim().isEmpty || url == null) return;
 
     final handler = _urlOpener;
-    if (handler == null) return;
-
-    final request = AppActorScreenUrlRequest.fromJson(data);
     bool opened;
     try {
-      opened = await handler(request);
+      opened = handler != null &&
+          await handler(AppActorScreenUrlRequest.fromJson(data));
     } catch (_) {
       opened = false;
     }
