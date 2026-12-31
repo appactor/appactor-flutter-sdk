@@ -7,7 +7,6 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
     // start a second engine that registers this plugin again. Main thread only.
     private static var engines: [AppActorFlutterPlugin] = []
     private static var actionOwners: [String: AppActorFlutterPlugin] = [:]
-    private static weak var permissionOwner: AppActorFlutterPlugin?
     private static weak var urlOpenerOwner: AppActorFlutterPlugin?
     private static weak var identityTokenProviderOwner: AppActorFlutterPlugin?
     // The SDK holds its delegates weakly.
@@ -24,8 +23,6 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
         "register_screen_action",
         "unregister_screen_action",
         "complete_screen_action",
-        "set_permission_handler_enabled",
-        "complete_permission_request",
         "set_url_opener_enabled",
         "complete_url_open",
         "recover_presentation",
@@ -59,22 +56,11 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
         case "listen":
             let wasListening = receivesEvents
             receivesEvents = true
-            if wasListening && Self.identityTokenProviderOwner === self {
-                Self.identityTokenProviderOwner = nil
-                Task { @MainActor in
-                    if Self.identityTokenProviderOwner == nil {
-                        _ = await AppActorPlugin.shared.execute(
-                            method: "set_identity_token_provider_enabled",
-                            withJson: #"{"enabled":false}"#
-                        )
-                    }
-                    DispatchQueue.main.async {
-                        result(nil)
-                    }
-                }
-                return
+            if wasListening {
+                clearOwnedHandlers { result(nil) }
+            } else {
+                result(nil)
             }
-            result(nil)
         case "execute":
             guard let args = call.arguments as? [String: Any],
                   let method = args["method"] as? String else {
@@ -86,9 +72,9 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
             switch method {
             case "register_screen_action":
                 if let name = Self.trimmedActionName(from: json) {
-                    Self.actionOwners[name] = self
+                    let alreadyOwned = Self.actionOwners.updateValue(self, forKey: name) === self
                     rollbackOwnership = { [weak self] response in
-                        guard let self, Self.isErrorEnvelope(response),
+                        guard let self, !alreadyOwned, Self.isErrorEnvelope(response),
                               Self.actionOwners[name] === self else { return }
                         Self.actionOwners.removeValue(forKey: name)
                     }
@@ -100,23 +86,6 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
                         return
                     }
                     Self.actionOwners.removeValue(forKey: name)
-                }
-            case "set_permission_handler_enabled":
-                if let enabled = Self.boolFlag(named: "enabled", from: json) {
-                    if enabled {
-                        Self.permissionOwner = self
-                        rollbackOwnership = { [weak self] response in
-                            guard let self, Self.isErrorEnvelope(response),
-                                  Self.permissionOwner === self else { return }
-                            Self.permissionOwner = nil
-                        }
-                    } else {
-                        if let owner = Self.permissionOwner, owner !== self {
-                            result(#"{"success":true}"#)
-                            return
-                        }
-                        Self.permissionOwner = nil
-                    }
                 }
             case "set_url_opener_enabled":
                 if let enabled = Self.boolFlag(named: "enabled", from: json) {
@@ -180,21 +149,43 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
         detach()
     }
 
-    private func detach() {
-        Self.engines.removeAll { $0 === self }
-        Self.actionOwners = Self.actionOwners.filter { $0.value !== self }
-        if Self.permissionOwner === self { Self.permissionOwner = nil }
-        if Self.urlOpenerOwner === self { Self.urlOpenerOwner = nil }
-        if Self.identityTokenProviderOwner === self {
-            Self.identityTokenProviderOwner = nil
-            Task { @MainActor in
-                guard Self.identityTokenProviderOwner == nil else { return }
+    // A hot restart replaces the Dart isolate but keeps the engine and native SDK.
+    private func clearOwnedHandlers(completion: @escaping () -> Void = {}) {
+        let names = Self.actionOwners.compactMap { $0.value === self ? $0.key : nil }
+        let clearURL = Self.urlOpenerOwner === self
+        let clearIdentity = Self.identityTokenProviderOwner === self
+        for name in names { Self.actionOwners.removeValue(forKey: name) }
+        if clearURL { Self.urlOpenerOwner = nil }
+        if clearIdentity { Self.identityTokenProviderOwner = nil }
+
+        Task { @MainActor in
+            // Another engine may have claimed a handler while this task was queued.
+            for name in names where Self.actionOwners[name] == nil {
+                guard let data = try? JSONEncoder().encode(["name": name]) else { continue }
+                _ = await AppActorUIPlugin.shared.execute(
+                    method: "unregister_screen_action",
+                    withJson: String(decoding: data, as: UTF8.self)
+                )
+            }
+            if clearURL && Self.urlOpenerOwner == nil {
+                _ = await AppActorUIPlugin.shared.execute(
+                    method: "set_url_opener_enabled",
+                    withJson: #"{"enabled":false}"#
+                )
+            }
+            if clearIdentity && Self.identityTokenProviderOwner == nil {
                 _ = await AppActorPlugin.shared.execute(
                     method: "set_identity_token_provider_enabled",
                     withJson: #"{"enabled":false}"#
                 )
             }
+            completion()
         }
+    }
+
+    private func detach() {
+        Self.engines.removeAll { $0 === self }
+        clearOwnedHandlers()
         guard Self.engines.isEmpty else { return }
         MainActor.assumeIsolated {
             AppActorPlugin.shared.stopEventListening()
@@ -241,9 +232,6 @@ public class AppActorFlutterPlugin: NSObject, FlutterPlugin {
             guard let actionName = trimmedActionName(from: json),
                   let owner = actionOwners[actionName],
                   owner.receivesEvents else { return }
-            owner.channel?.invokeMethod("event", arguments: event)
-        case "screen_permission_requested":
-            guard let owner = permissionOwner, owner.receivesEvents else { return }
             owner.channel?.invokeMethod("event", arguments: event)
         case "screen_url_open_requested":
             guard let owner = urlOpenerOwner, owner.receivesEvents else { return }

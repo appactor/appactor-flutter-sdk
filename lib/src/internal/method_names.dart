@@ -63,8 +63,6 @@ abstract class MethodNames {
   static const registerScreenAction = 'register_screen_action';
   static const unregisterScreenAction = 'unregister_screen_action';
   static const completeScreenAction = 'complete_screen_action';
-  static const setPermissionHandlerEnabled = 'set_permission_handler_enabled';
-  static const completePermissionRequest = 'complete_permission_request';
   static const setUrlOpenerEnabled = 'set_url_opener_enabled';
   static const completeUrlOpen = 'complete_url_open';
   static const recoverPresentation = 'recover_presentation';
