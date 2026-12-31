@@ -110,17 +110,20 @@ class AppActorScreenActionContext {
   final String name;
   final String? screenId;
   final Map<String, dynamic> params;
+  final Map<String, Object?> answers;
   final String? payload;
 
   const AppActorScreenActionContext({
     required this.name,
     this.screenId,
     this.params = const {},
+    this.answers = const {},
     this.payload,
   });
 
   factory AppActorScreenActionContext.fromJson(Map<String, dynamic> json) {
     final rawParams = json['params'];
+    final rawAnswers = json['answers'];
     final params = rawParams is Map
         ? Map<String, dynamic>.unmodifiable(Map<String, dynamic>.from(rawParams))
         : const <String, dynamic>{};
@@ -128,6 +131,9 @@ class AppActorScreenActionContext {
       name: json['name'] as String? ?? '',
       screenId: json['screen_id'] as String?,
       params: params,
+      answers: rawAnswers is Map
+          ? Map<String, Object?>.unmodifiable(rawAnswers)
+          : const {},
       payload: json['payload'] as String?,
     );
   }
@@ -140,6 +146,7 @@ class AppActorScreenActionContext {
           name == other.name &&
           screenId == other.screenId &&
           jsonValueEquals(params, other.params) &&
+          jsonValueEquals(answers, other.answers) &&
           payload == other.payload;
 
   @override
@@ -147,6 +154,7 @@ class AppActorScreenActionContext {
         name,
         screenId,
         jsonValueHash(params),
+        jsonValueHash(answers),
         payload,
       );
 
