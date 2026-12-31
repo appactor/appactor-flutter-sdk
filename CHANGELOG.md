@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.14
+
+- Update AppActorPlugin for iOS to 0.1.19 and appactor-plugin for Android to 0.1.18. Flow screens now cross-fade on replace and reset and slide on push and back. Both platforms respect reduced motion.
+
 ## 0.1.13
 
 - Updated the native dependencies to iOS AppActorPlugin 0.1.18 and Android appactor-plugin 0.1.17. The native SDKs prioritize the first two pages, share image downloads across sizes, and prevent stale previews after reset.
