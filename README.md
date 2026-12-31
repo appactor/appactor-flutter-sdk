@@ -23,7 +23,7 @@ Run `flutter pub add appactor` or add the dependency to `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  appactor: ^0.1.9
+  appactor: ^0.1.10
 ```
 
 If you use `appactor_flutter`, remove it before adding `appactor`.
@@ -33,7 +33,7 @@ Check the platform requirements below before upgrading.
 
 ### Android
 
-The plugin uses `com.appactor.sdk:appactor-plugin:0.1.13` from Maven Central. No separate core dependency is required.
+The plugin uses `com.appactor.sdk:appactor-plugin:0.1.14` from Maven Central. No separate core dependency is required.
 
 ### iOS with Swift Package Manager
 
@@ -41,7 +41,7 @@ iOS builds require iOS 16+, Flutter 3.41+ and Swift Package Manager (SPM).
 Flutter 3.44+ enables SPM by default. If needed, run `flutter config --enable-swift-package-manager`
 and follow the [Flutter migration guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
 
-The plugin's [Package.swift](ios/appactor/Package.swift) resolves `AppActorPlugin` 0.1.14
+The plugin's [Package.swift](ios/appactor/Package.swift) resolves `AppActorPlugin` 0.1.15
 and its `AppActor` dependency directly from GitHub.
 
 ## Quick Start
@@ -79,6 +79,36 @@ if (result.isPurchased) {
 final info = await AppActor.instance.getCustomerInfo();
 final isPremium = info.hasActiveEntitlement('premium');
 ```
+
+## Screens and custom actions
+
+After configuring `AppActor`, register actions before presenting the screen.
+Use the action names from your screen and pass in your app's permission and
+in-app review functions.
+
+```dart
+Future<void> showOnboarding({
+  required Future<bool> Function() requestNotifications,
+  required Future<void> Function() requestReview,
+}) async {
+  final ui = AppActorUI.instance;
+  await ui.configure();
+  await ui.registerScreenAction('request_notifications', (_) async {
+    final granted = await requestNotifications();
+    return granted
+        ? const AppActorScreenCustomActionResult.completed()
+        : const AppActorScreenCustomActionResult.denied();
+  });
+  await ui.registerScreenAction('request_review', (_) async {
+    await requestReview();
+    return const AppActorScreenCustomActionResult.completed();
+  });
+  await ui.presentPlacement('onboarding');
+}
+```
+
+For reviews, `completed` means the app requested the prompt. The store decides
+whether to show it.
 
 ## Offerings
 
