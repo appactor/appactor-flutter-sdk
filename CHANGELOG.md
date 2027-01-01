@@ -2,7 +2,7 @@
 
 ## 0.1.15
 
-- Update AppActorPlugin for iOS to 0.1.20 and appactor-plugin for Android to 0.1.19. New anonymous users can now send their device profile and fetch customer info in one signed request.
+- Update AppActorPlugin for iOS to 0.1.21 and appactor-plugin for Android to 0.1.19. New anonymous users can now send their device profile and fetch customer info in one signed request. Includes the iOS fix for a launch acknowledgement arriving during first receipt preparation.
 
 ## 0.1.14
 
