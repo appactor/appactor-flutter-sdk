@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.15
+
+- Update AppActorPlugin for iOS to 0.1.20 and appactor-plugin for Android to 0.1.19. New anonymous users can now send their device profile and fetch customer info in one signed request.
+
 ## 0.1.14
 
 - Update AppActorPlugin for iOS to 0.1.19 and appactor-plugin for Android to 0.1.18. Flow screens now cross-fade on replace and reset and slide on push and back. Both platforms respect reduced motion.
