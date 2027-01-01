@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16
+
+- Update appactor-plugin for Android to 0.1.20 to avoid resending an unchanged launch profile when custom attributes are pending. The iOS dependency remains at 0.1.21.
+
 ## 0.1.15
 
 - Update AppActorPlugin for iOS to 0.1.21 and appactor-plugin for Android to 0.1.19. New anonymous users can now send their device profile and fetch customer info in one signed request. Includes the iOS fix for a launch acknowledgement arriving during first receipt preparation.

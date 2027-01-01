@@ -23,7 +23,7 @@ Run `flutter pub add appactor` or add the dependency to `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  appactor: ^0.1.15
+  appactor: ^0.1.16
 ```
 
 If you use `appactor_flutter`, remove it before adding `appactor`.
@@ -33,7 +33,7 @@ Check the platform requirements below before upgrading.
 
 ### Android
 
-The plugin uses `com.appactor.sdk:appactor-plugin:0.1.19` from Maven Central. No separate core dependency is required.
+The plugin uses `com.appactor.sdk:appactor-plugin:0.1.20` from Maven Central. No separate core dependency is required.
 
 ### iOS with Swift Package Manager
 
